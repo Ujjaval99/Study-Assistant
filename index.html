@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>📘 Study Assistant</title>
+  <style>
+    body { font-family: Arial, sans-serif; background:#f4f6f9; margin:0; padding:0; }
+    header { background:#2c3e50; color:white; padding:1rem; text-align:center; }
+    main { max-width:1000px; margin:20px auto; background:white; padding:20px;
+           border-radius:10px; box-shadow:0 3px 8px rgba(0,0,0,0.1); }
+    h2 { color:#2c3e50; margin-top:0; }
+    form { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:20px; }
+    input, button { padding:10px; border-radius:6px; border:1px solid #ccc; font-size:14px; }
+    button { background:#2c3e50; color:white; border:none; cursor:pointer; transition:0.3s; }
+    button:hover { background:#1a252f; }
+    .section { margin-bottom:30px; }
+    .card { background:#ecf0f1; margin:10px 0; padding:10px; border-radius:6px; }
+    .reset-btn { background:#e74c3c; margin-top:20px; }
+    .day { background:#dff9fb; margin-bottom:10px; padding:10px; border-radius:6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>📘 Study Assistant</h1>
+    <p>Assignments + Exam Prep + Daily Schedule</p>
+  </header>
+  <main>
+    <!-- Assignment Manager -->
+    <div class="section">
+      <h2>📅 Assignment Manager</h2>
+      <form id="assignmentForm">
+        <input type="text" id="aSubject" placeholder="Subject" required />
+        <input type="text" id="aTask" placeholder="Assignment" required />
+        <input type="date" id="aDeadline" required />
+        <button type="submit">Add Assignment</button>
+      </form>
+      <div id="assignments"></div>
+    </div>
+
+    <!-- Exam Manager -->
+    <div class="section">
+      <h2>📝 Exam Manager</h2>
+      <form id="examForm">
+        <input type="text" id="eSubject" placeholder="Subject" required />
+        <input type="date" id="eDate" required />
+        <button type="submit">Add Exam</button>
+      </form>
+      <div id="exams"></div>
+    </div>
+
+    <!-- Subject + Chapter Count -->
+    <div class="section">
+      <h2>📖 Subjects & Chapters</h2>
+      <form id="subjectForm">
+        <input type="text" id="sName" placeholder="Subject Name" required />
+        <input type="number" id="sChapters" placeholder="Total Chapters" required />
+        <button type="submit">Add Subject</button>
+      </form>
+      <div id="subjects"></div>
+    </div>
+
+    <!-- Daily Schedule -->
+    <div class="section">
+      <h2>📆 Daily Schedule</h2>
+      <button onclick="generateSchedule()">Generate Schedule</button>
+      <div id="schedule"></div>
+    </div>
+
+    <!-- Reset -->
+    <button class="reset-btn" onclick="resetAll()">Reset All Data</button>
+  </main>
+
+  <script>
+    let assignments = JSON.parse(localStorage.getItem("assignments")) || [];
+    let exams = JSON.parse(localStorage.getItem("exams")) || [];
+    let subjects = JSON.parse(localStorage.getItem("subjects")) || [];
+
+    function saveData() {
+      localStorage.setItem("assignments", JSON.stringify(assignments));
+      localStorage.setItem("exams", JSON.stringify(exams));
+      localStorage.setItem("subjects", JSON.stringify(subjects));
+    }
+
+    function formatDate(dateStr) {
+      const d = new Date(dateStr);
+      const day = String(d.getDate()).padStart(2, "0");
+      const month = String(d.getMonth() + 1).padStart(2, "0");
+      const year = d.getFullYear();
+      return `${day}-${month}-${year}`;
+    }
+
+    // Render Assignments
+    function renderAssignments() {
+      const div = document.getElementById("assignments");
+      div.innerHTML = "";
+      if (assignments.length === 0) { div.innerHTML = "<p>No assignments yet.</p>"; return; }
+      assignments.sort((a,b)=> new Date(a.deadline)-new Date(b.deadline));
+      assignments.forEach(a=>{
+        div.innerHTML += `<div class="card"><b>${a.subject}</b> - ${a.task} (Due: ${formatDate(a.deadline)})</div>`;
+      });
+    }
+
+    // Render Exams
+    function renderExams() {
+      const div = document.getElementById("exams");
+      div.innerHTML = "";
+      if (exams.length===0){div.innerHTML="<p>No exams yet.</p>"; return;}
+      exams.sort((a,b)=> new Date(a.date)-new Date(b.date));
+      exams.forEach(e=>{
+        div.innerHTML += `<div class="card"><b>${e.subject}</b> Exam on ${formatDate(e.date)}</div>`;
+      });
+    }
+
+    // Render Subjects
+    function renderSubjects() {
+      const div = document.getElementById("subjects");
+      div.innerHTML="";
+      if (subjects.length===0){div.innerHTML="<p>No subjects yet.</p>"; return;}
+      subjects.forEach(s=>{
+        div.innerHTML += `<div class="card">${s.name} - ${s.chapters} Chapters</div>`;
+      });
+    }
+
+    // Generate Schedule (3 different subjects per day)
+    function generateSchedule(){
+      const div=document.getElementById("schedule");
+      div.innerHTML="";
+      if (subjects.length===0){div.innerHTML="<p>No subjects available.</p>"; return;}
+
+      let sessions=["6-8 AM","3-5 PM","9-11 PM"];
+      let chaptersLeft = subjects.map(s=>({name:s.name, chapters:s.chapters}));
+      let dayCount=0;
+
+      while(chaptersLeft.some(s=>s.chapters>0) && dayCount<60){
+        const day=document.createElement("div");
+        day.className="day";
+        day.innerHTML=`<h3>Day ${dayCount+1}</h3>`;
+
+        // Pick 3 different subjects for 3 sessions
+        let available = chaptersLeft.filter(s=>s.chapters>0);
+        for(let i=0;i<3 && available.length>0;i++){
+          let subject = available[i % available.length];
+          subject.chapters -= 0.5; // half chapter per session
+          if(subject.chapters<0) subject.chapters=0;
+          day.innerHTML+=`<p>(${sessions[i]}) ${subject.name} - Study Half Chapter</p>`;
+        }
+
+        div.appendChild(day);
+        dayCount++;
+        chaptersLeft = chaptersLeft.filter(s=>s.chapters>0);
+      }
+
+      div.innerHTML+="<p>✅ All chapters completed → Start Revision!</p>";
+    }
+
+    // Notifications
+    function checkNotifications(){
+      const today=new Date();
+      assignments.forEach(a=>{
+        let d=new Date(a.deadline);
+        let diff=Math.ceil((d-today)/(1000*60*60*24));
+        if(diff===1 && !a.notified){
+          alert(`⏰ Assignment due tomorrow: ${a.subject} - ${a.task}`);
+          a.notified=true;
+        }
+      });
+      exams.forEach(e=>{
+        let d=new Date(e.date);
+        let diff=Math.ceil((d-today)/(1000*60*60*24));
+        if(diff===1 && !e.notified){
+          alert(`📢 Exam tomorrow: ${e.subject}`);
+          e.notified=true;
+        }
+      });
+      saveData();
+    }
+
+    // Reset
+    function resetAll(){
+      if(confirm("Are you sure you want to reset all data?")){
+        assignments=[]; exams=[]; subjects=[];
+        saveData(); renderAssignments(); renderExams(); renderSubjects();
+        document.getElementById("schedule").innerHTML="";
+      }
+    }
+
+    // Forms
+    document.getElementById("assignmentForm").onsubmit=e=>{
+      e.preventDefault();
+      assignments.push({subject:aSubject.value,task:aTask.value,deadline:aDeadline.value,notified:false});
+      saveData(); renderAssignments(); e.target.reset();
+    };
+    document.getElementById("examForm").onsubmit=e=>{
+      e.preventDefault();
+      exams.push({subject:eSubject.value,date:eDate.value,notified:false});
+      saveData(); renderExams(); e.target.reset();
+    };
+    document.getElementById("subjectForm").onsubmit=e=>{
+      e.preventDefault();
+      subjects.push({name:sName.value,chapters:parseInt(sChapters.value)});
+      saveData(); renderSubjects(); e.target.reset();
+    };
+
+    // Init
+    renderAssignments(); renderExams(); renderSubjects(); checkNotifications();
+  </script>
+</body>
+</html>
